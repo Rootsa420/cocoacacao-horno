@@ -1,0 +1,93 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CocoaCacao control horno galletas</title><meta name="theme-color" content="#291C17"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--azul:#114282;--choc:#291C17;--mag:#8F1142;--crema:#EDE3DD;--gal:#70472D;--oro:#D2AC44}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--choc);color:var(--crema);font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) 24px env(safe-area-inset-left)}
+header{text-align:center;padding:12px;background:var(--azul);border-bottom:4px solid var(--oro)}header img{max-width:min(70%,420px);height:auto}h1{margin:4px 0 0;font-size:1.1rem;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px;justify-content:center}
+.b,.c button{border:0;border-radius:10px;padding:12px 14px;font:600 .95rem system-ui;background:var(--gal);color:#fff;cursor:pointer;min-height:44px}.gold{background:var(--oro);color:var(--choc)}.ghost{background:transparent;border:1px solid var(--gal);color:var(--crema)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px;padding:0 12px}
+.c{background:#3a2a22;border-radius:14px;border-top:6px solid var(--k);padding:12px;display:flex;flex-direction:column;gap:8px}.c.on{box-shadow:0 0 0 2px var(--k)}
+.top{display:flex;justify-content:space-between;font-weight:700}.tm{font:700 clamp(2rem,9vw,3rem) ui-monospace,monospace;text-align:center;cursor:pointer;color:#fff;font-variant-numeric:tabular-nums}
+.pr{height:6px;background:#0004;border-radius:3px;overflow:hidden}.pr i{display:block;height:100%;width:0;background:var(--k)}
+.row{display:flex;flex-wrap:wrap;gap:6px}.row button{flex:1}.c .go{background:var(--k)}
+.c.done{animation:fl .8s infinite}@keyframes fl{50%{background:var(--mag)}}
+.lp{font:.8rem ui-monospace,monospace;max-height:90px;overflow:auto;opacity:.85}
+dialog{border:0;border-radius:14px;background:var(--crema);color:var(--choc);width:min(92vw,340px);padding:16px}dialog::backdrop{background:#000a}
+form{display:flex;flex-direction:column;gap:10px}label{display:flex;flex-direction:column;font-size:.8rem;gap:3px;flex:1}input,select{padding:10px;font-size:1.1rem;border:1px solid var(--gal);border-radius:8px;width:100%;color:var(--choc)}.hms{display:flex;gap:8px}
+.sw{display:flex;gap:10px;justify-content:center}.sw i{width:34px;height:34px;border-radius:50%;border:3px solid transparent}.sw i.s{border-color:var(--choc)}
+.pn{padding:0 12px;max-width:640px;margin:auto;display:flex;flex-direction:column;gap:10px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.box{background:#3a2a22;border-radius:12px;padding:12px;line-height:1.5;display:flex;flex-direction:column;gap:8px}.pn label{color:var(--crema)}.ok{color:#8fd18f}.bad{color:#ff9aa8}canvas{width:100%;height:150px}
+</style></head><body>
+<header><img src="marca.png" alt="CocoaCacao repostería artesanal"><h1>Control horno galletas</h1></header>
+<nav class="bar"><button class="b gold" data-p="p1">Cronos</button><button class="b ghost" data-p="p2">Horneo</button></nav>
+<section id="p1"><div class="bar"><button class="b gold" id="addT">+ Temporizador</button><button class="b" id="addS">+ Cronómetro</button><button class="b ghost" id="allP">Pausar todos</button></div><main id="list"></main></section>
+<section id="p2" hidden class="pn"><div class="g"><label>Tipo<select id="gt"><option value="d">Disco</option><option value="a">Anillo / molde</option></select></label><label>Diámetro (cm)<input id="gd" type="number" step="0.1" value="9" inputmode="decimal"></label><label>Espesor (mm)<input id="ge" type="number" step="0.1" value="4" inputmode="decimal"></label><label>Altura pared (cm)<input id="gh" type="number" step="0.1" value="2" inputmode="decimal"></label><label>Masa cruda real (g)<input id="gm" type="number" step="0.1" inputmode="decimal" placeholder="opcional"></label></div>
+<div id="hout" class="box"></div><button class="b gold" id="mk">Crear temporizadores de horneo</button>
+<div class="box"><b>Decisión en caliente</b><label>Peso caliente (g, en 45 s)<input id="gc" type="number" step="0.1" inputmode="decimal"></label><div id="dec"></div><label>Peso frío (g)<input id="gf" type="number" step="0.1" inputmode="decimal"></label><button class="b" id="sv">Guardar tanda</button></div>
+<div class="box"><b>Evolución hacia el objetivo</b><canvas id="ch"></canvas><div id="cv"></div></div>
+<div class="box" id="lg">Sin tandas guardadas</div><button class="b ghost" id="ex">Exportar CSV</button></section>
+<dialog id="dlg"><form id="f"><h2 id="dt"></h2><label>Nombre<input id="dn" maxlength="30"></label>
+<div class="hms"><label>Horas<input id="dh" type="number" min="0" max="99" inputmode="numeric"></label><label>Min<input id="dm" type="number" min="0" max="59" inputmode="numeric"></label><label>Seg<input id="ds" type="number" min="0" max="59" inputmode="numeric"></label></div>
+<div class="sw" id="sw"></div><div class="row"><button type="button" class="b ghost" id="dc">Cancelar</button><button class="b gold">Guardar</button></div></form></dialog>
+<script>
+const $=s=>document.querySelector(s),$$=id=>document.getElementById(id),COL=['#8F1142','#114282','#D2AC44','#70472D'],now=()=>Date.now();
+let T=JSON.parse(localStorage.getItem('cc_t')||'[]'),eid=null,ty='t',col=COL[0],ac;
+const save=()=>localStorage.setItem('cc_t',JSON.stringify(T)),get=id=>T.find(t=>t.id===id);
+const val=t=>t.type=='t'?(t.running?Math.max(0,t.endAt-now()):t.rem):(t.running?t.rem+now()-t.startAt:t.rem);
+const p=n=>String(n).padStart(2,'0');
+function fmt(ms,sw){let s=sw?Math.floor(ms/1000):Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':':'')+p(m)+':'+p(s%60)+(sw?'.'+p(Math.floor(ms%1000/10)):'')}
+function render(){$('#list').innerHTML=T.map(t=>{const t_=t.type=='t';return `<div class="c ${t.running?'on':''} ${t.done?'done':''}" data-id="${t.id}" style="--k:${t.color}"><div class="top"><span>${t.name.replace(/</g,'&lt;')}</span><span>${t_?'⏲ Temporizador':'⏱ Cronómetro'}</span></div><div class="tm" data-a="ed">${fmt(val(t),!t_)}</div>${t_?'<div class="pr"><i></i></div>':''}<div class="row"><button class="go" data-a="tg">${t.running?'Pausa':'Iniciar'}</button><button data-a="rs">↺</button>${t_?'<button data-a="m">−1m</button><button data-a="p">+1m</button>':'<button data-a="lp">Vuelta</button>'}</div><div class="row"><button data-a="ed">✎ Editar</button><button data-a="cp">⧉</button><button data-a="rm">🗑</button></div>${t.laps&&t.laps.length?'<div class="lp">'+t.laps.map((l,i)=>`V${i+1} ${fmt(l,1)}`).reverse().join('<br>')+'</div>':''}</div>`}).join('');save()}
+function beep(){try{ac=ac||new AudioContext();for(let i=0;i<4;i++){const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.3;o.start(ac.currentTime+i*.4);o.stop(ac.currentTime+i*.4+.2)}}catch(e){}}
+function alarm(t){beep();navigator.vibrate&&navigator.vibrate([300,150,300,150,300]);if(window.Notification&&Notification.permission=='granted')new Notification('CocoaCacao',{body:t.name+': ¡tiempo!',icon:'icon-192.png'})}
+function tg(t){if(t.running){t.rem=val(t);t.running=false}else{if(t.type=='t'&&t.rem<=0)t.rem=t.total;t.running=true;t.endAt=now()+t.rem;t.startAt=now();t.done=false}}
+function openD(id,type){eid=id;const t=id&&get(id);ty=t?t.type:type;$('#dt').textContent=(t?'Editar ':'Nuevo ')+(ty=='t'?'temporizador':'cronómetro');$('#dn').value=t?t.name:(ty=='t'?'Temporizador ':'Cronómetro ')+(T.length+1);const ms=t?(t.type=='t'?t.total:t.rem):(ty=='t'?600000:0),s=Math.floor(ms/1000);$('#dh').value=Math.floor(s/3600);$('#dm').value=Math.floor(s%3600/60);$('#ds').value=s%60;col=t?t.color:COL[T.length%4];sw();$('#dlg').showModal()}
+function sw(){$('#sw').innerHTML=COL.map(c=>`<i data-c="${c}" class="${c==col?'s':''}" style="background:${c}"></i>`).join('')}
+$('#sw').onclick=e=>{if(e.target.dataset.c){col=e.target.dataset.c;sw()}};
+$('#dc').onclick=()=>$('#dlg').close();
+$('#f').onsubmit=e=>{e.preventDefault();const ms=((+$('#dh').value||0)*3600+(+$('#dm').value||0)*60+(+$('#ds').value||0))*1000,n=$('#dn').value.trim()||'Sin nombre';
+if(eid){const t=get(eid);t.name=n;t.color=col;t.rem=ms;if(t.type=='t')t.total=ms;t.endAt=now()+ms;t.startAt=now();t.done=false}
+else T.push({id:'i'+now(),type:ty,name:n,color:col,total:ms,rem:ms,running:false,laps:[],done:false});
+$('#dlg').close();render()};
+$('#addT').onclick=()=>{window.Notification&&Notification.permission=='default'&&Notification.requestPermission();ac=ac||new AudioContext();openD(null,'t')};
+$('#addS').onclick=()=>openD(null,'s');
+$('#allP').onclick=()=>{T.forEach(t=>{if(t.running)tg(t)});render()};
+$('#list').onclick=e=>{const b=e.target.closest('[data-a]'),c=e.target.closest('.c');if(!b||!c)return;const t=get(c.dataset.id),a=b.dataset.a;
+if(a=='ed')return openD(t.id);
+if(a=='tg'){tg(t);if(t.running&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})}
+if(a=='rs'){t.running=false;t.done=false;t.rem=t.type=='t'?t.total:0;t.laps=[]}
+if(a=='m'||a=='p'){const d=a=='p'?6e4:-6e4;t.total=Math.max(1e3,t.total+d);if(t.running)t.endAt=Math.max(now(),t.endAt+d);else t.rem=Math.max(0,t.rem+d)}
+if(a=='lp')(t.laps=t.laps||[]).push(val(t));
+if(a=='cp')T.push({...t,id:'i'+now(),name:t.name+' (copia)',running:false,laps:[]});
+if(a=='rm'){if(!confirm('¿Eliminar "'+t.name+'"?'))return;T=T.filter(x=>x!==t)}
+render()};
+setInterval(()=>{let r=0;T.forEach(t=>{if(t.type=='t'&&t.running&&t.endAt<=now()){t.running=false;t.rem=0;t.done=true;alarm(t);r=1}});if(r)return render();
+document.querySelectorAll('.c').forEach(c=>{const t=get(c.dataset.id);if(!t)return;c.querySelector('.tm').textContent=fmt(val(t),t.type=='s');const i=c.querySelector('.pr i');if(i)i.style.width=(t.total?100*(1-val(t)/t.total):0)+'%'})},100);
+T.forEach(t=>{if(t.type=='t'&&t.running&&t.endAt<=now()){t.running=false;t.rem=0;t.done=true}});render();
+/* ---- HORNEO ---- */
+const REF=[{m:4.4,t:[10,12]},{m:28,t:[16,20]},{m:171,t:[20,25]}];
+let L=JSON.parse(localStorage.getItem('cc_l')||'[]'),R={};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{['p1','p2'].forEach(q=>$$(q).hidden=q!=b.dataset.p);document.querySelectorAll('[data-p]').forEach(x=>x.className='b '+(x==b?'gold':'ghost'));chart()});
+const n1=x=>x.toFixed(1),gl=()=>(R.ring?'Anillo ':'Disco ')+R.D+'×'+R.e;
+function calc(){const ring=$$('gt').value=='a',D=+$$('gd').value,e=+$$('ge').value,h=+$$('gh').value;$$('gh').parentNode.hidden=!ring;
+if(!(D>0&&e>0))return;const V=Math.PI*(D/2)**2*e/10+(ring?2*Math.PI*(D/2)*h*e/10:0),real=+$$('gm').value,m=real||V*1.1;
+const r=REF.reduce((a,b)=>Math.abs(Math.log(m/b.m))<Math.abs(Math.log(m/a.m))?b:a),k=m/r.m,known=Math.abs(k-1)<.15;
+let t=r.t;if(!known){const f=Math.pow(k,m>50?.4:.6),mid=(r.t[0]+r.t[1])/2*f;t=[mid*.6,mid*1.4]}
+const tm=(t[0]+t[1])/2,fr=m*.835,ca=fr+2,rot=tm>=14?Math.round(tm/2):0;R={ring,D,e,h,m,t,tm,fr,ca,rot,known};
+$$('hout').innerHTML=`<b>${ring?'Anillo':'Disco'} ${D} cm × ${e} mm</b><br>Masa cruda: ${n1(m)} g ${real?'(real)':'(estimada, pesa la masa real)'}<br>Tiempo: <b>${Math.round(t[0])}–${Math.round(t[1])} min</b> a 140–145 °C${known?'':'<br><span class="bad">Geometría nueva: estimación ±40%. Valida en caliente y en frío en las primeras 2–3 tandas.</span>'}<br>${rot?'Rotar 180° a los '+rot+' min<br>':''}Peso caliente objetivo: <b>${n1(ca)} g</b><br>Peso frío objetivo: <b>${n1(fr)} g</b> (rango ${n1(m*.82)}–${n1(m*.85)})`;dec();chart()}
+function dec(){const g=+$$('gc').value;if(!g||!R.ca){$$('dec').textContent='';return}const d=g-R.ca;$$('dec').innerHTML=d>3?`<span class="bad">+${n1(d)} g: vuelve al horno 2–3 min y pesa de nuevo.</span>`:d>2?`<span class="bad">+${n1(d)} g: zona límite. 1 min más y repesa, o retira según tacto.</span>`:d>=-2?`<span class="ok">${d>0?'+':''}${n1(d)} g: retira y enfría en rejilla (sin ventilador si es anillo).</span>`:`<span class="bad">${n1(d)} g: sobrehorneada. Retira y ajusta la próxima tanda.</span>`}
+['gt','gd','ge','gh','gm'].forEach(i=>$$(i).oninput=calc);$$('gc').oninput=dec;
+$$('mk').onclick=()=>{if(!R.tm)return;const mk=(name,min,c)=>{const ms=Math.round(min*6e4);T.push({id:'i'+now()+Math.random(),type:'t',name,color:c,total:ms,rem:ms,running:false,laps:[],done:false})},nm=(R.ring?'Anillo ':'Disco ')+R.D+' cm';
+mk('Horno '+nm,R.tm,COL[0]);if(R.rot)mk('Rotar 180° '+nm,R.rot,COL[2]);render();document.querySelector('[data-p=p1]').click()};
+function chart(){const c=$$('ch'),x=c.getContext('2d'),w=c.width=c.clientWidth*2,h=c.height=300,d=L.filter(q=>q.fr!=null&&q.g==gl());x.clearRect(0,0,w,h);$$('cv').textContent='';if(!d.length||!w)return;
+const o=d[d.length-1].o,v=d.map(q=>q.fr).concat([o-3,o+3]),a=Math.min(...v),b=Math.max(...v),X=i=>30+(d.length>1?i*(w-60)/(d.length-1):(w-60)/2),Y=y=>h-20-(y-a)/(b-a)*(h-40);
+x.fillStyle='rgba(210,172,68,.25)';x.fillRect(0,Y(o+2),w,Y(o-2)-Y(o+2));
+x.setLineDash([10,8]);x.strokeStyle='#D2AC44';x.lineWidth=2;x.beginPath();x.moveTo(0,Y(o));x.lineTo(w,Y(o));x.stroke();x.setLineDash([]);
+x.strokeStyle='#EDE3DD';x.lineWidth=3;x.beginPath();d.forEach((q,i)=>i?x.lineTo(X(i),Y(q.fr)):x.moveTo(X(i),Y(q.fr)));x.stroke();
+d.forEach((q,i)=>{x.fillStyle=q.r=='óptima'?'#8fd18f':q.r=='insuficiente'?'#D2AC44':'#ff9aa8';x.beginPath();x.arc(X(i),Y(q.fr),9,0,7);x.fill()});
+const l3=d.slice(-3),av=l3.reduce((s,q)=>s+q.fr,0)/l3.length;
+$$('cv').innerHTML=`Meta frío ${n1(o)} g (banda ±2 g) · promedio últimas ${l3.length}: ${n1(av)} g · `+(d.length>=3&&Math.abs(o-av)<=2?'<span class="ok">Calibrada ✓</span>':'<span class="bad">aún sin calibrar (necesita 3 tandas)</span>')}
+function log(){$$('lg').innerHTML=L.length?'<b>Tandas</b>'+L.slice().reverse().slice(0,15).map(x=>`<div>${x.f} · ${x.g} · cruda ${n1(x.m)} g · caliente ${x.c} · frío ${x.fr??'—'}${x.fr!=null?` · Δevap ${n1(x.c-x.fr)} g ${x.c-x.fr>3?'<span class="bad">(horneo insuficiente)</span>':'<span class="ok">ok</span>'}`:''} · ${x.r}</div>`).join(''):'Sin tandas guardadas';localStorage.setItem('cc_l',JSON.stringify(L));chart()}
+$$('sv').onclick=()=>{const c=+$$('gc').value,f=$$('gf').value;if(!c||!R.ca)return alert('Escribe el peso caliente');const d=c-R.ca;L.push({f:new Date().toLocaleString('es-BO',{dateStyle:'short',timeStyle:'short'}),g:gl(),m:R.m,o:R.fr,c,fr:f?+f:null,r:d>3?'insuficiente':d<-2?'sobrehorneada':'óptima'});log()};
+$$('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['fecha,geometria,m_cruda,m_caliente,m_frio,resultado\n'+L.map(x=>[x.f,x.g,x.m,x.c,x.fr??'',x.r].join(',')).join('\n')],{type:'text/csv'}));a.download='tandas.csv';a.click()};
+calc();log();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
